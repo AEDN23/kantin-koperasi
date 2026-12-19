@@ -246,8 +246,26 @@
                 const tagName = activeEl ? activeEl.tagName.toLowerCase() : '';
                 const isFormField = (tagName === 'input' || tagName === 'textarea' || tagName === 'select');
 
-                // If typing in any form field, let the field handle it normally
+                // If typing in any form field, or SweetAlert is open, or modifier key is pressed, ignore shortcuts
                 if (isFormField) return;
+                if (typeof Swal !== 'undefined' && Swal.isVisible()) return;
+
+                // Keyboard shortcut: + / = to add item, - / _ to remove last item (when not scanning)
+                if (!e.ctrlKey && !e.metaKey && !e.altKey && barcodeBuffer.length === 0) {
+                    if (e.key === '+' || e.key === '=') {
+                        e.preventDefault();
+                        $('#btn-add-item').click();
+                        return;
+                    }
+                    if (e.key === '-' || e.key === '_') {
+                        e.preventDefault();
+                        const rows = $('.item-row');
+                        if (rows.length > 1) {
+                            rows.last().find('.btn-remove-item').click();
+                        }
+                        return;
+                    }
+                }
 
                 // Enter key = end of barcode scan
                 if (e.key === 'Enter') {
