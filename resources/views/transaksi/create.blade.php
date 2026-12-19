@@ -240,15 +240,91 @@
             let barcodeTimeout = null;
             const SCAN_THRESHOLD_MS = 80; // Max ms between keystrokes to count as scanner input
 
+            function focusFirstEmptyItem() {
+                let foundEmpty = false;
+                $('.item-row').each(function () {
+                    const $row = $(this);
+                    const $select = $row.find('.barang-select');
+                    const $jumlah = $row.find('.jumlah-input');
+                    const barangVal = $select.val();
+                    const jumlahVal = parseInt($jumlah.val(), 10);
+
+                    if (!barangVal) {
+                        foundEmpty = true;
+                        $row[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        $select.select2('open');
+                        return false;
+                    }
+                    if (isNaN(jumlahVal) || jumlahVal < 1) {
+                        foundEmpty = true;
+                        $row[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        $jumlah.focus().select();
+                        return false;
+                    }
+                });
+                return foundEmpty;
+            }
+
+            function hasAtLeastOneValidItem() {
+                let hasValid = false;
+                $('.item-row').each(function () {
+                    const barangVal = $(this).find('.barang-select').val();
+                    const jumlahVal = parseInt($(this).find('.jumlah-input').val(), 10);
+                    if (barangVal && !isNaN(jumlahVal) && jumlahVal >= 1) {
+                        hasValid = true;
+                        return false;
+                    }
+                });
+                return hasValid;
+            }
+
             $(document).on('keydown', function (e) {
-                // Ignore if focus is on manual barcode input, select2, or other form fields
+                if (typeof Swal !== 'undefined' && Swal.isVisible()) return;
+
                 const activeEl = document.activeElement;
                 const tagName = activeEl ? activeEl.tagName.toLowerCase() : '';
                 const isFormField = (tagName === 'input' || tagName === 'textarea' || tagName === 'select');
 
-                // If typing in any form field, or SweetAlert is open, or modifier key is pressed, ignore shortcuts
+                // Ctrl + Enter: langsung trigger konfirmasi transaksi tanpa validasi ke item kosong
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    showConfirmTransaksi();
+                    return;
+                }
+
+                // Enter biasa: jangan trigger submit/konfirmasi; arahkan ke item kosong atau tambah item jika sudah full
+                if (e.key === 'Enter') {
+                    const $active = $(activeEl);
+                    const isSelect2Search = $active.hasClass('select2-search__field');
+                    const isManualBarcode = $active.is('#manual-barcode-input');
+
+                    // Biarkan Select2 search dan manual barcode input menangani Enter sendiri
+                    if (isSelect2Search || isManualBarcode) {
+                        return;
+                    }
+
+                    // Jika scan barcode dari scanner
+                    if (!isFormField && barcodeBuffer.length >= 3) {
+                        e.preventDefault();
+                        processScan(barcodeBuffer.trim());
+                        barcodeBuffer = '';
+                        clearTimeout(barcodeTimeout);
+                        return;
+                    }
+
+                    e.preventDefault();
+                    barcodeBuffer = '';
+                    clearTimeout(barcodeTimeout);
+
+                    // Jika ada item kosong, fokuskan ke input kosong tsb; jika semua full, tambah baris item
+                    if (!focusFirstEmptyItem()) {
+                        $('#btn-add-item').click();
+                    }
+                    return;
+                }
+
+                // If typing in any form field, let the field handle it normally
                 if (isFormField) return;
-                if (typeof Swal !== 'undefined' && Swal.isVisible()) return;
 
                 // Keyboard shortcut: + / = to add item, - / _ to remove last item (when not scanning)
                 if (!e.ctrlKey && !e.metaKey && !e.altKey && barcodeBuffer.length === 0) {
@@ -265,17 +341,6 @@
                         }
                         return;
                     }
-                }
-
-                // Enter key = end of barcode scan
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    if (barcodeBuffer.length >= 3) {
-                        processScan(barcodeBuffer.trim());
-                    }
-                    barcodeBuffer = '';
-                    clearTimeout(barcodeTimeout);
-                    return;
                 }
 
                 // Only accept printable characters
@@ -606,14 +671,34 @@
 
             // Handle form submission with SweetAlert double confirmation & prevent double input
             let isConfirmed = false;
-            $('#formTransaksi').on('submit', function(e) {
-                if (isConfirmed) {
-                    return true;
+            function showConfirmTransaksi() {
+                const form = $('#formTransaksi')[0];
+                const btn = $(form).find('button[type="submit"]');
+
+                if (!$('#karyawan_id').val()) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Karyawan Belum Dipilih',
+                        text: 'Silakan pilih karyawan terlebih dahulu.',
+                        confirmButtonColor: '#0d6efd'
+                    }).then(() => {
+                        $('#karyawan_id').select2('open');
+                    });
+                    return;
                 }
 
-                e.preventDefault();
-                const form = this;
-                const btn = $(form).find('button[type="submit"]');
+                if (!hasAtLeastOneValidItem()) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Item Belanja Kosong',
+                        text: 'Minimal harus ada 1 item barang dan jumlah yang diisi.',
+                        confirmButtonColor: '#0d6efd'
+                    }).then(() => {
+                        focusFirstEmptyItem();
+                    });
+                    return;
+                }
+
                 const karyawanText = $('<div>').text($('#karyawan_id option:selected').data('nama') || '-').html();
                 const grandTotal = $('<div>').text($('#grand-total').text()).html();
 
@@ -633,12 +718,29 @@
                     reverseButtons: true
                 }).then((result) => {
                     if (result.isConfirmed) {
+                        // Hapus baris item kosong agar tidak gagal validasi backend saat simpan
+                        $('.item-row').each(function () {
+                            const barangVal = $(this).find('.barang-select').val();
+                            const jumlahVal = parseInt($(this).find('.jumlah-input').val(), 10);
+                            if (!barangVal || isNaN(jumlahVal) || jumlahVal < 1) {
+                                $(this).remove();
+                            }
+                        });
+
                         isConfirmed = true;
                         btn.prop('disabled', true);
                         btn.html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Menyimpan...');
                         form.submit();
                     }
                 });
+            }
+
+            $('#formTransaksi').on('submit', function(e) {
+                if (isConfirmed) {
+                    return true;
+                }
+                e.preventDefault();
+                showConfirmTransaksi();
             });
         });
     </script>
