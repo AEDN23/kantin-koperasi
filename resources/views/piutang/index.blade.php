@@ -8,7 +8,68 @@
             <h2 class="fw-bold text-dark">Daftar Piutang Karyawan</h2>
             <p class="text-muted">Kelola pelunasan piutang dan pantau riwayat pelunasan</p>
         </div>
+        @php
+            $totalBelumLunas = $karyawans->sum('total_piutang');
+            $totalKaryawanBelumLunas = $karyawans->where('total_piutang', '>', 0)->count();
+        @endphp
+        @if($totalBelumLunas > 0)
+            <button type="button" class="btn btn-danger shadow-sm fw-bold px-4"
+                data-bs-toggle="modal" data-bs-target="#modalLunasiSemua">
+                <i class="bi bi-check2-all me-1"></i> Lunasi Semua Karyawan
+            </button>
+        @endif
     </div>
+
+    {{-- Alert --}}
+    @if(session('success'))
+        <div class="alert alert-success alert-dismissible fade show shadow-sm border-0" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+
+    {{-- Modal Konfirmasi Lunasi Semua --}}
+    @if($totalBelumLunas > 0)
+    <div class="modal fade" id="modalLunasiSemua" tabindex="-1" aria-labelledby="modalLunasiSemuaLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title fw-bold" id="modalLunasiSemuaLabel">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>Konfirmasi Pelunasan Massal
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body py-4">
+                    <div class="alert alert-warning border-0 d-flex align-items-center gap-2 mb-3">
+                        <i class="bi bi-shield-exclamation fs-4"></i>
+                        <div>Tindakan ini <strong>tidak dapat dibatalkan</strong>. Semua piutang aktif akan ditandai lunas.</div>
+                    </div>
+                    <ul class="list-group list-group-flush mb-1">
+                        <li class="list-group-item d-flex justify-content-between px-0">
+                            <span class="text-muted">Karyawan Belum Lunas</span>
+                            <span class="fw-bold text-danger">{{ $totalKaryawanBelumLunas }} karyawan</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between px-0">
+                            <span class="text-muted">Total Piutang yang Akan Dilunasi</span>
+                            <span class="fw-bold text-danger fs-5">Rp {{ number_format($totalBelumLunas, 0, ',', '.') }}</span>
+                        </li>
+                    </ul>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="bi bi-x-lg me-1"></i> Batal
+                    </button>
+                    <form action="{{ route('piutang.bayar-semua-karyawan') }}" method="POST">
+                        @csrf
+                        <button type="submit" class="btn btn-danger fw-bold px-4">
+                            <i class="bi bi-check2-all me-1"></i> Ya, Lunasi Semua
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    @endif
 
     <div class="card shadow-sm border-0">
         <div class="card-body">

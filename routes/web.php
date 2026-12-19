@@ -89,6 +89,7 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
 
     // Pelunasan Piutang
     Route::get('piutang', [PiutangController::class, 'index'])->name('piutang.index');
+    Route::post('piutang/bayar-semua-karyawan', [PiutangController::class, 'bayarSemuaKaryawan'])->name('piutang.bayar-semua-karyawan');
     Route::get('piutang/{karyawan}', [PiutangController::class, 'show'])->name('piutang.show');
     Route::post('piutang/{karyawan}/bayar', [PiutangController::class, 'bayar'])->name('piutang.bayar');
     Route::post('piutang/{karyawan}/bayar-semua', [PiutangController::class, 'bayarSemua'])->name('piutang.bayar-semua');

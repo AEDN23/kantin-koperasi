@@ -97,4 +97,18 @@ class PiutangController extends Controller
         return redirect()->route('piutang.index')
             ->with('success', 'Semua piutang karyawan berhasil dilunasi!');
     }
+
+    public function bayarSemuaKaryawan()
+    {
+        $jumlah = TransaksiDetail::where('metode_pembayaran', 'piutang')
+            ->where('status_pembayaran', 'belum_lunas')
+            ->count();
+
+        TransaksiDetail::where('metode_pembayaran', 'piutang')
+            ->where('status_pembayaran', 'belum_lunas')
+            ->update(['status_pembayaran' => 'lunas']);
+
+        return redirect()->route('piutang.index')
+            ->with('success', "Berhasil melunasi {$jumlah} item piutang dari seluruh karyawan!");
+    }
 }
