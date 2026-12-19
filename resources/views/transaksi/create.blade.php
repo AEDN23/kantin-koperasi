@@ -586,12 +586,41 @@
                 attachEventListeners($(this));
             });
 
-            // Handle form submission to prevent double input
-            $('#formTransaksi').on('submit', function() {
-                const btn = $(this).find('button[type="submit"]');
-                btn.prop('disabled', true);
-                btn.html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Menyimpan...');
-                return true;
+            // Handle form submission with SweetAlert double confirmation & prevent double input
+            let isConfirmed = false;
+            $('#formTransaksi').on('submit', function(e) {
+                if (isConfirmed) {
+                    return true;
+                }
+
+                e.preventDefault();
+                const form = this;
+                const btn = $(form).find('button[type="submit"]');
+                const karyawanText = $('<div>').text($('#karyawan_id option:selected').data('nama') || '-').html();
+                const grandTotal = $('<div>').text($('#grand-total').text()).html();
+
+                Swal.fire({
+                    title: 'Konfirmasi Transaksi',
+                    html: `Apakah sudah yakin transaksi nya?<br><br>
+                           <div class="text-start small bg-light p-2 rounded border">
+                               <div><strong>Karyawan:</strong> ${karyawanText}</div>
+                               <div><strong>Total:</strong> ${grandTotal}</div>
+                           </div>`,
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ya, Simpan!',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#0d6efd',
+                    cancelButtonColor: '#6c757d',
+                    reverseButtons: true
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        isConfirmed = true;
+                        btn.prop('disabled', true);
+                        btn.html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Menyimpan...');
+                        form.submit();
+                    }
+                });
             });
         });
     </script>
